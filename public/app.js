@@ -25,6 +25,33 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function renderLessonFileCards(container, lessons) {
+  container.innerHTML = '';
+  lessons.forEach((lesson) => {
+    const items = lesson.items || [];
+    const wordCount = items.filter((i) => i.type === 'entry').length;
+    const audioCount = items.filter((i) => i.audioUrl).length;
+    const card = document.createElement('a');
+    card.href = `/lesson.html?id=${encodeURIComponent(lesson.slug)}`;
+    card.className = 'card';
+    card.style.display = 'flex';
+    card.style.flexDirection = 'column';
+    card.style.justifyContent = 'space-between';
+    card.style.gap = '0.75rem';
+    card.innerHTML = `
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+          <span class="badge nile">📄 Lesson File</span>
+          <span class="badge">${wordCount} item${wordCount === 1 ? '' : 's'} · 🎙️ ${audioCount}</span>
+        </div>
+        <h3 style="font-size:1.3rem;">${escapeHtml(lesson.title)}</h3>
+      </div>
+      <div style="color:var(--terracotta);font-weight:700;font-size:0.92rem;">Open Lesson &amp; Recordings →</div>
+    `;
+    container.appendChild(card);
+  });
+}
+
 // ---------- HOME PAGE: Word of the Day ----------
 (function initHome() {
   const wodEl = document.getElementById('wod-container');
@@ -43,9 +70,7 @@ function escapeHtml(str) {
 
   renderWod();
   const speakBtn = document.getElementById('wod-speak');
-  if (speakBtn) {
-    speakBtn.addEventListener('click', () => speakArabic(list[index].ar));
-  }
+  if (speakBtn) speakBtn.addEventListener('click', () => speakArabic(list[index].ar));
   const nextBtn = document.getElementById('wod-next');
   if (nextBtn) {
     nextBtn.addEventListener('click', () => {
@@ -55,55 +80,24 @@ function escapeHtml(str) {
   }
 })();
 
-// ---------- LESSONS PAGE (Notion Pages + Static Phrases + Quiz) ----------
+// ---------- LESSONS PAGE ----------
 (function initLessons() {
   const grid = document.getElementById('lessons-grid');
   if (!grid || !window.YALLA_LESSONS) return;
 
-  // 1. Load Notion-synced pages if available
+  // 1. Load Published Lesson File Links targeting "lessons" or "both"
   const notionSection = document.getElementById('notion-lessons-section');
   const notionList = document.getElementById('notion-pages-list');
   if (notionSection && notionList) {
-    fetch('/api/notion', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+    fetch('/data/published-lessons.json', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { lessons: [] }))
       .then((data) => {
-        if (data && data.configured && Array.isArray(data.pages)) return data;
-        return fetch('/data/notion-pages.json').then((r) => (r.ok ? r.json() : { pages: [] }));
-      })
-      .then((data) => {
-        const pages = data.pages || [];
-        if (!pages.length) return;
+        const matched = (data.lessons || []).filter(
+          (l) => l.targetPage === 'lessons' || l.targetPage === 'both'
+        );
+        if (!matched.length) return;
         notionSection.style.display = 'block';
-        notionList.innerHTML = '';
-
-        pages.forEach((page) => {
-          const card = document.createElement('article');
-          card.className = 'card';
-          let blocksHtml = '';
-          for (const b of page.blocks || []) {
-            if (b.type === 'heading_1' || b.type === 'heading_2' || b.type === 'heading_3') {
-              blocksHtml += `<h4 style="margin:0.8rem 0 0.3rem;color:var(--terracotta);">${escapeHtml(b.text)}</h4>`;
-            } else if (b.type === 'paragraph') {
-              blocksHtml += `<p style="margin:0.35rem 0;">${escapeHtml(b.text)}</p>`;
-            } else if (b.type === 'bulleted_list_item' || b.type === 'numbered_list_item') {
-              blocksHtml += `<div style="margin:0.25rem 0 0.25rem 0.8rem;">• ${escapeHtml(b.text)}</div>`;
-            } else if (b.type === 'quote' || b.type === 'callout') {
-              blocksHtml += `<div class="phrase-note" style="margin:0.45rem 0;">${escapeHtml(b.text)}</div>`;
-            } else if (b.type === 'audio' && b.url) {
-              blocksHtml += `
-                <div class="audio-wrap" style="margin:0.6rem 0;">
-                  ${b.caption ? `<div style="font-size:0.85rem;font-weight:700;">${escapeHtml(b.caption)}</div>` : ''}
-                  <audio controls preload="metadata" src="${escapeHtml(b.url)}"></audio>
-                </div>`;
-            }
-          }
-          card.innerHTML = `
-            <span class="badge nile" style="margin-bottom:0.5rem;">Notion Lesson</span>
-            <h3 style="font-size:1.3rem;margin-bottom:0.5rem;">${escapeHtml(page.title)}</h3>
-            <div>${blocksHtml || '<p style="color:var(--ink-muted);">No content yet.</p>'}</div>
-          `;
-          notionList.appendChild(card);
-        });
+        renderLessonFileCards(notionList, matched);
       })
       .catch(() => {});
   }
@@ -223,142 +217,140 @@ function escapeHtml(str) {
   }
 })();
 
-// ---------- RECORDINGS PAGE (Read-Only Public Library for Vercel) ----------
+// ---------- RECORDINGS PAGE (Lesson Files targeting "recordings" or "both") ----------
 (function initRecordings() {
   const grid = document.getElementById('recordings-grid');
   if (!grid) return;
 
-  const chipsEl = document.getElementById('rec-chips');
   const searchEl = document.getElementById('rec-search');
   const countEl = document.getElementById('rec-count');
+  let allFiles = [];
 
-  let allRecordings = [];
-  let activeCategory = 'All';
-  let searchQuery = '';
-
-  async function fetchRecordings() {
-    try {
-      const res = await fetch('/api/recordings', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.recordings) && data.recordings.length > 0) {
-          allRecordings = data.recordings;
-          renderChips();
-          renderGrid();
-          return;
-        }
-      }
-    } catch {}
-    try {
-      const res = await fetch('/data/recordings.json', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        allRecordings = data.recordings || [];
-      }
-    } catch {
-      allRecordings = [];
-    }
-    renderChips();
-    renderGrid();
-  }
-
-  function renderChips() {
-    const cats = ['All', ...new Set(allRecordings.map((r) => r.category || 'General'))];
-    chipsEl.innerHTML = '';
-    cats.forEach((cat) => {
-      const btn = document.createElement('button');
-      btn.className = `chip ${cat === activeCategory ? 'active' : ''}`;
-      btn.textContent = cat;
-      btn.addEventListener('click', () => {
-        activeCategory = cat;
-        renderChips();
-        renderGrid();
-      });
-      chipsEl.appendChild(btn);
-    });
-  }
-
-  function renderGrid() {
-    const q = searchQuery.trim().toLowerCase();
-    const filtered = allRecordings.filter((r) => {
-      const matchCat = activeCategory === 'All' || (r.category || 'General') === activeCategory;
-      const matchQ =
-        !q ||
-        (r.title || '').toLowerCase().includes(q) ||
-        (r.arabic || '').includes(q) ||
-        (r.transliteration || '').toLowerCase().includes(q) ||
-        (r.meaning || '').toLowerCase().includes(q) ||
-        (r.category || '').toLowerCase().includes(q);
-      return matchCat && matchQ;
+  fetch('/data/published-lessons.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : { lessons: [] }))
+    .then((data) => {
+      allFiles = (data.lessons || []).filter(
+        (l) => l.targetPage === 'recordings' || l.targetPage === 'both'
+      );
+      render();
+    })
+    .catch(() => {
+      allFiles = [];
+      render();
     });
 
+  function render() {
+    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    const filtered = allFiles.filter(
+      (l) => !q || (l.title || '').toLowerCase().includes(q)
+    );
     if (countEl) {
-      countEl.textContent = `${filtered.length} recording${filtered.length === 1 ? '' : 's'}`;
+      countEl.textContent = `${filtered.length} lesson file${filtered.length === 1 ? '' : 's'}`;
     }
-
     if (!filtered.length) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column:1/-1;">
-          <h3 style="margin-bottom:0.5rem;">لسه مفيش ريكوردات منشورة — Recordings coming soon!</h3>
+          <h3 style="margin-bottom:0.5rem;">لسه مفيش ملفات دروس هنا — Lesson files coming soon!</h3>
           <p style="color:var(--ink-muted);max-width:52ch;margin:0 auto;">
-            New Egyptian Arabic voice clips are being prepared and will appear here soon.
+            New Egyptian Arabic lesson files with voice recordings will appear here as clickable links.
           </p>
         </div>
       `;
       return;
     }
+    renderLessonFileCards(grid, filtered);
+  }
 
-    grid.innerHTML = '';
-    filtered.forEach((rec) => {
-      const card = document.createElement('article');
-      card.className = 'recording-card';
-      const dateStr = rec.addedAt ? new Date(rec.addedAt).toLocaleDateString() : '';
+  if (searchEl) searchEl.addEventListener('input', render);
+})();
 
-      card.innerHTML = `
-        <div class="recording-header">
-          <div>
-            <span class="badge nile">${escapeHtml(rec.category || 'General')}</span>
-            ${rec.level ? `<span class="badge">${escapeHtml(rec.level)}</span>` : ''}
+// ---------- LESSON DETAIL PAGE (/lesson.html?id=...) ----------
+(function initLessonDetail() {
+  const container = document.getElementById('lesson-items-container');
+  if (!container) return;
+
+  const titleEl = document.getElementById('lesson-title');
+  const metaEl = document.getElementById('lesson-meta');
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+
+  fetch('/data/published-lessons.json', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : { lessons: [] }))
+    .then((data) => {
+      const lesson = (data.lessons || []).find((l) => l.slug === id || l.id === id);
+      if (!lesson) {
+        titleEl.textContent = 'Lesson not found';
+        container.innerHTML = '<div class="empty-state">This lesson file could not be found.</div>';
+        return;
+      }
+
+      document.title = `${lesson.title} | Yalla Masri`;
+      titleEl.textContent = lesson.title;
+      const items = lesson.items || [];
+      const audioCount = items.filter((i) => i.audioUrl).length;
+      metaEl.textContent = `${items.length} organized item${items.length === 1 ? '' : 's'} · ${audioCount} recorded note${audioCount === 1 ? '' : 's'}`;
+
+      if (!items.length) {
+        container.innerHTML = '<div class="empty-state">No entries in this lesson yet.</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      items.forEach((item) => {
+        if (item.type === 'heading') {
+          const h = document.createElement('h2');
+          h.style.marginTop = '1rem';
+          h.style.color = 'var(--terracotta)';
+          h.textContent = item.text || item.en;
+          container.appendChild(h);
+          return;
+        }
+        if (item.type === 'note') {
+          const n = document.createElement('div');
+          n.className = 'phrase-note';
+          n.textContent = item.text || item.en;
+          container.appendChild(n);
+          return;
+        }
+
+        const card = document.createElement('article');
+        card.className = 'phrase-card';
+        card.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem;align-items:center;">
+            <div class="phrase-en" style="font-weight:700;color:var(--ink);font-size:1.05rem;">${escapeHtml(item.en)}</div>
+            <div class="phrase-ar ar" style="font-size:1.5rem;">${escapeHtml(item.ar)}</div>
+            <div class="phrase-translit">${escapeHtml(item.translit)}</div>
           </div>
-          <span style="font-size:0.78rem;color:var(--ink-muted);">${escapeHtml(dateStr)}</span>
-        </div>
-        <h3 style="font-size:1.15rem;">${escapeHtml(rec.title)}</h3>
-        ${rec.arabic ? `<div class="phrase-ar ar" style="font-size:1.4rem;">${escapeHtml(rec.arabic)}</div>` : ''}
-        ${rec.transliteration ? `<div class="phrase-translit">${escapeHtml(rec.transliteration)}</div>` : ''}
-        ${rec.meaning ? `<div class="phrase-en">${escapeHtml(rec.meaning)}</div>` : ''}
-        ${rec.notes ? `<div class="phrase-note">${escapeHtml(rec.notes)}</div>` : ''}
-        <div class="audio-wrap">
-          <audio controls preload="metadata" src="${escapeHtml(rec.url)}"></audio>
-          <div class="speed-controls">
-            <span>Speed</span>
-            <div class="speed-btns">
-              <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
-              <button type="button" class="speed-btn active" data-rate="1">1x</button>
-              <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
+          ${item.audioUrl ? `
+            <div class="audio-wrap" style="margin-top:0.5rem;">
+              <audio controls preload="metadata" src="${escapeHtml(item.audioUrl)}"></audio>
+              <div class="speed-controls">
+                <span>Recorded Note</span>
+                <div class="speed-btns">
+                  <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
+                  <button type="button" class="speed-btn active" data-rate="1">1x</button>
+                  <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      `;
+          ` : ''}
+        `;
 
-      const audioEl = card.querySelector('audio');
-      card.querySelectorAll('.speed-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          audioEl.playbackRate = parseFloat(btn.dataset.rate);
-          card.querySelectorAll('.speed-btn').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
-        });
+        if (item.audioUrl) {
+          const audioEl = card.querySelector('audio');
+          card.querySelectorAll('.speed-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              audioEl.playbackRate = parseFloat(btn.dataset.rate);
+              card.querySelectorAll('.speed-btn').forEach((b) => b.classList.remove('active'));
+              btn.classList.add('active');
+            });
+          });
+        }
+
+        container.appendChild(card);
       });
-
-      grid.appendChild(card);
+    })
+    .catch(() => {
+      titleEl.textContent = 'Error loading lesson';
     });
-  }
-
-  if (searchEl) {
-    searchEl.addEventListener('input', (e) => {
-      searchQuery = e.target.value;
-      renderGrid();
-    });
-  }
-
-  fetchRecordings();
 })();

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lesson | Yalla Masri (يلا مصري)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-badge">م</span>
+        <span>
+          Yalla Masri
+          <span class="brand-sub">Egyptian Arabic Studio</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/lessons.html" class="nav-link">Lessons &amp; Quiz</a>
+        <a href="/recordings.html" class="nav-link nav-cta">🎙️ Audio Recordings</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+        <div style="margin-bottom:1.25rem;">
+          <a href="/lessons.html" class="btn btn-outline btn-sm">← Back to Lessons</a>
+        </div>
+
+        <div id="lesson-detail-header" class="section-header">
+          <div>
+            <span class="badge nile">Lesson File</span>
+            <h1 id="lesson-title" style="margin-top:0.35rem;">Loading...</h1>
+            <p id="lesson-meta" style="color:var(--ink-muted);"></p>
+          </div>
+        </div>
+
+        <div id="lesson-items-container" style="display:flex;flex-direction:column;gap:1rem;"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>Yalla Masri (يلا مصري)</strong> — Egyptian Arabic</span>
+      <span><a href="/">Home</a> · <a href="/lessons.html">Lessons</a> · <a href="/recordings.html">Recordings</a></span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -3,8 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { syncRecordings, MANUAL_DIR, MANUAL_META_FILE } = require('./scripts/sync-recordings');
-const { syncFromNotion } = require('./scripts/sync-notion');
+const { fetchNotionDrafts, DRAFT_FILE } = require('./scripts/sync-notion');
 
 const execFileAsync = promisify(execFile);
 
@@ -12,6 +11,7 @@ const PORT = process.env.PORT || 3000;
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const ADMIN_HTML = path.join(ROOT_DIR, 'admin', 'admin.html');
+const PUBLISHED_FILE = path.join(PUBLIC_DIR, 'data', 'published-lessons.json');
 
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.ogg', '.webm', '.aac', '.flac']);
 
@@ -34,23 +34,28 @@ const MIME_TYPES = {
   '.flac': 'audio/flac',
 };
 
-if (!fs.existsSync(MANUAL_DIR)) {
-  fs.mkdirSync(MANUAL_DIR, { recursive: true });
-}
-
-function readManualMetadata() {
+function readJsonSafe(filePath, fallback) {
   try {
-    if (fs.existsSync(MANUAL_META_FILE)) {
-      return JSON.parse(fs.readFileSync(MANUAL_META_FILE, 'utf8'));
+    if (fs.existsSync(filePath)) {
+      return JSON.parse(fs.readFileSync(filePath, 'utf8'));
     }
   } catch (err) {
-    console.error('Failed to read metadata:', err.message);
+    console.error(`Failed reading ${filePath}:`, err.message);
   }
-  return {};
+  return fallback;
 }
 
-function writeManualMetadata(meta) {
-  fs.writeFileSync(MANUAL_META_FILE, JSON.stringify(meta, null, 2), 'utf8');
+function writeJson(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+function slugify(str) {
+  return String(str || 'lesson')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50) || `lesson-${Date.now()}`;
 }
 
 function sendJson(res, status, data) {
@@ -68,7 +73,7 @@ function readJsonBody(req, maxBytes = 35 * 1024 * 1024) {
     req.on('data', (chunk) => {
       total += chunk.length;
       if (total > maxBytes) {
-        reject(new Error('File too large (max 25MB audio).'));
+        reject(new Error('Payload too large.'));
         req.destroy();
         return;
       }
@@ -85,16 +90,19 @@ function readJsonBody(req, maxBytes = 35 * 1024 * 1024) {
   });
 }
 
-function sanitizeFilename(name) {
-  const ext = path.extname(name).toLowerCase();
-  const safeExt = AUDIO_EXTENSIONS.has(ext) ? ext : '.webm';
-  const base =
-    path
-      .basename(name, path.extname(name))
-      .replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || `recording-${Date.now()}`;
-  return `${base}${safeExt}`;
+async function pushPublicToVercel() {
+  await execFileAsync('git', ['add', 'public/'], { cwd: ROOT_DIR });
+  const { stdout: statusOut } = await execFileAsync('git', ['status', '--porcelain', 'public/'], {
+    cwd: ROOT_DIR,
+  });
+  if (!statusOut.trim()) {
+    return { pushed: false, gitMessage: 'Saved locally (no new file changes to push).' };
+  }
+  await execFileAsync('git', ['commit', '-m', 'Publish edited lessons and recordings'], {
+    cwd: ROOT_DIR,
+  });
+  await execFileAsync('git', ['push', 'origin', 'main'], { cwd: ROOT_DIR });
+  return { pushed: true, gitMessage: 'Pushed to GitHub! Vercel is deploying now.' };
 }
 
 function serveStaticFile(req, res, filePath) {
@@ -140,110 +148,105 @@ const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(urlObj.pathname);
 
-  // LOCAL-ONLY ADMIN PAGE (outside public/, never deployed to Vercel)
+  // LOCAL-ONLY ADMIN PAGE
   if (req.method === 'GET' && (pathname === '/admin' || pathname === '/admin.html')) {
     return serveStaticFile(req, res, ADMIN_HTML);
   }
 
-  // LOCAL-ONLY ADMIN API: Sync from Notion
-  if (req.method === 'POST' && pathname === '/api/admin/sync-notion') {
+  // GET drafts + published lessons
+  if (req.method === 'GET' && pathname === '/api/admin/state') {
+    const draftData = readJsonSafe(DRAFT_FILE, { drafts: [] });
+    const pubData = readJsonSafe(PUBLISHED_FILE, { lessons: [] });
+    return sendJson(res, 200, {
+      drafts: draftData.drafts || [],
+      published: pubData.lessons || [],
+    });
+  }
+
+  // Fetch from Notion into Drafts (without publishing yet)
+  if (req.method === 'POST' && pathname === '/api/admin/fetch-notion') {
     try {
-      const result = await syncFromNotion();
+      const result = await fetchNotionDrafts();
       return sendJson(res, 200, result);
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
   }
 
-  // LOCAL-ONLY ADMIN API: Sync from Notion & Push to GitHub/Vercel
-  if (req.method === 'POST' && pathname === '/api/admin/sync-and-publish') {
-    try {
-      const result = await syncFromNotion();
-      await execFileAsync('git', ['add', 'public/'], { cwd: ROOT_DIR });
-      const { stdout: statusOut } = await execFileAsync('git', ['status', '--porcelain', 'public/'], {
-        cwd: ROOT_DIR,
-      });
-      if (!statusOut.trim()) {
-        return sendJson(res, 200, { ...result, pushed: false, gitMessage: 'No new changes to push.' });
-      }
-      await execFileAsync('git', ['commit', '-m', 'Sync Notion lessons and recordings'], { cwd: ROOT_DIR });
-      await execFileAsync('git', ['push', 'origin', 'main'], { cwd: ROOT_DIR });
-      return sendJson(res, 200, {
-        ...result,
-        pushed: true,
-        gitMessage: 'Pushed to GitHub! Vercel is deploying now.',
-      });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message });
-    }
-  }
-
-  // LOCAL-ONLY ADMIN API: List recordings
-  if (req.method === 'GET' && pathname === '/api/admin/recordings') {
-    const recordings = syncRecordings();
-    return sendJson(res, 200, { recordings });
-  }
-
-  // LOCAL-ONLY ADMIN API: Upload manual recording
-  if (req.method === 'POST' && pathname === '/api/admin/recordings') {
+  // Confirm, edit & publish a lesson to public/data/published-lessons.json
+  if (req.method === 'POST' && pathname === '/api/admin/publish-lesson') {
     try {
       const body = await readJsonBody(req);
-      if (!body.dataBase64 || !body.filename) {
-        return sendJson(res, 400, { error: 'Missing filename or audio data.' });
+      const lesson = body.lesson;
+      if (!lesson || !lesson.title) {
+        return sendJson(res, 400, { error: 'Lesson title is required.' });
       }
-      const base64Part = body.dataBase64.includes(',')
-        ? body.dataBase64.split(',')[1]
-        : body.dataBase64;
-      const buffer = Buffer.from(base64Part, 'base64');
 
-      let safeName = sanitizeFilename(body.filename);
-      let targetPath = path.join(MANUAL_DIR, safeName);
-      if (fs.existsSync(targetPath)) {
-        const ext = path.extname(safeName);
-        const base = path.basename(safeName, ext);
-        safeName = `${base}-${Date.now()}${ext}`;
-        targetPath = path.join(MANUAL_DIR, safeName);
-      }
-      fs.writeFileSync(targetPath, buffer);
+      const cleanSlug = slugify(lesson.slug || lesson.title);
+      const pubData = readJsonSafe(PUBLISHED_FILE, { updatedAt: null, lessons: [] });
+      const lessons = pubData.lessons || [];
 
-      const meta = readManualMetadata();
-      meta[safeName] = {
-        title: (body.title || '').trim() || safeName,
-        arabic: (body.arabic || '').trim(),
-        transliteration: (body.transliteration || '').trim(),
-        meaning: (body.meaning || '').trim(),
-        category: (body.category || 'Daily Phrases').trim(),
-        level: (body.level || 'Beginner').trim(),
-        notes: (body.notes || '').trim(),
-        addedAt: new Date().toISOString(),
+      const record = {
+        id: lesson.id || cleanSlug,
+        slug: cleanSlug,
+        title: lesson.title.trim(),
+        targetPage: lesson.targetPage || 'lessons',
+        items: Array.isArray(lesson.items) ? lesson.items : [],
+        publishedAt: new Date().toISOString(),
       };
-      writeManualMetadata(meta);
 
-      const recordings = syncRecordings();
-      return sendJson(res, 201, { recordings });
+      const existingIdx = lessons.findIndex(
+        (l) => l.id === record.id || l.slug === record.slug
+      );
+      if (existingIdx >= 0) {
+        lessons[existingIdx] = record;
+      } else {
+        lessons.unshift(record);
+      }
+
+      writeJson(PUBLISHED_FILE, { updatedAt: new Date().toISOString(), lessons });
+
+      // Remove from drafts if it came from drafts
+      const draftData = readJsonSafe(DRAFT_FILE, { drafts: [] });
+      if (Array.isArray(draftData.drafts)) {
+        draftData.drafts = draftData.drafts.filter((d) => d.id !== record.id);
+        writeJson(DRAFT_FILE, draftData);
+      }
+
+      let gitResult = { pushed: false, gitMessage: 'Published locally to public/.' };
+      if (body.pushToVercel) {
+        gitResult = await pushPublicToVercel();
+      }
+
+      return sendJson(res, 200, {
+        lesson: record,
+        published: lessons,
+        drafts: draftData.drafts || [],
+        ...gitResult,
+      });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }
   }
 
-  // LOCAL-ONLY ADMIN API: Delete manual recording
-  if (req.method === 'DELETE' && pathname.startsWith('/api/admin/recordings/')) {
-    const rawId = pathname.slice('/api/admin/recordings/'.length);
-    if (!rawId.startsWith('manual:')) {
-      return sendJson(res, 400, { error: 'Notion recordings are managed in Notion and synced.' });
+  // Delete a published lesson
+  if (req.method === 'DELETE' && pathname.startsWith('/api/admin/published-lesson/')) {
+    const slug = pathname.slice('/api/admin/published-lesson/'.length);
+    const pubData = readJsonSafe(PUBLISHED_FILE, { updatedAt: null, lessons: [] });
+    pubData.lessons = (pubData.lessons || []).filter((l) => l.slug !== slug && l.id !== slug);
+    pubData.updatedAt = new Date().toISOString();
+    writeJson(PUBLISHED_FILE, pubData);
+    return sendJson(res, 200, { published: pubData.lessons });
+  }
+
+  // Push public/ to GitHub/Vercel manually
+  if (req.method === 'POST' && pathname === '/api/admin/push-vercel') {
+    try {
+      const gitResult = await pushPublicToVercel();
+      return sendJson(res, 200, gitResult);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
     }
-    const rel = rawId.slice('manual:'.length);
-    const resolved = path.resolve(MANUAL_DIR, rel);
-    if (!resolved.startsWith(MANUAL_DIR + path.sep)) {
-      return sendJson(res, 403, { error: 'Forbidden path.' });
-    }
-    if (fs.existsSync(resolved)) {
-      fs.unlinkSync(resolved);
-    }
-    const meta = readManualMetadata();
-    delete meta[rel];
-    writeManualMetadata(meta);
-    return sendJson(res, 200, { recordings: syncRecordings() });
   }
 
   // Serve static public files (mirrors Vercel's outputDirectory: "public")
@@ -264,5 +267,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`Yalla Masri local studio running at http://localhost:${PORT}`);
-  console.log(`Ammar-only Admin & Notion Sync: http://localhost:${PORT}/admin`);
+  console.log(`Ammar-only Admin & Notion Review: http://localhost:${PORT}/admin`);
 });

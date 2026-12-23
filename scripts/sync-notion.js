@@ -1,13 +1,13 @@
 const fs = require('fs');
 const path = require('path');
-const { syncRecordings } = require('./sync-recordings');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const ENV_FILE = path.join(ROOT_DIR, '.env');
 const NOTION_AUDIO_DIR = path.join(ROOT_DIR, 'public', 'recordings', 'notion');
-const NOTION_PAGES_FILE = path.join(ROOT_DIR, 'public', 'data', 'notion-pages.json');
+const DRAFT_FILE = path.join(ROOT_DIR, 'admin', 'draft-lessons.json');
 
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.ogg', '.webm', '.aac', '.flac']);
+const ARABIC_RE = /[\u0600-\u06FF]/;
 
 function loadEnv() {
   if (!fs.existsSync(ENV_FILE)) return;
@@ -35,11 +35,11 @@ function normalizeNotionId(rawId) {
 }
 
 function slugify(str) {
-  return String(str || 'page')
+  return String(str || 'lesson')
     .toLowerCase()
     .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 50) || 'page';
+    .slice(0, 50) || `lesson-${Date.now()}`;
 }
 
 function richTextToPlain(richTextArr) {
@@ -63,7 +63,7 @@ async function notionFetch(endpoint, token) {
 
 async function getAllChildBlocks(blockId, token) {
   const results = [];
-  let cursor = undefined;
+  let cursor;
   do {
     const qs = cursor ? `?page_size=100&start_cursor=${encodeURIComponent(cursor)}` : '?page_size=100';
     const data = await notionFetch(`/blocks/${blockId}/children${qs}`, token);
@@ -107,25 +107,61 @@ function getFileUrl(fileBlock) {
   return null;
 }
 
-async function parseBlocks(blocks, pageSlug, token, audioCounterRef) {
-  const parsed = [];
+// Parse a line like "word - كلمة - kelma" or "كلمة - kelma - word" into structured fields
+function parsePhraseLine(line) {
+  const trimmed = line.trim();
+  const sepMatch = trimmed.split(/\s+[-–—|]\s+|\s*-\s*/);
+  if (sepMatch.length >= 2) {
+    const parts = sepMatch.map((p) => p.trim()).filter(Boolean);
+    let ar = '';
+    const nonArabic = [];
+    for (const p of parts) {
+      if (!ar && ARABIC_RE.test(p)) {
+        ar = p;
+      } else {
+        nonArabic.push(p);
+      }
+    }
+    return {
+      type: 'entry',
+      en: nonArabic[0] || '',
+      ar: ar || (parts.length === 2 && !nonArabic[1] ? '' : ''),
+      translit: nonArabic[1] || '',
+      text: '',
+      audioUrl: '',
+      audioCaption: '',
+    };
+  }
+
+  if (ARABIC_RE.test(trimmed)) {
+    return { type: 'entry', en: '', ar: trimmed, translit: '', text: '', audioUrl: '', audioCaption: '' };
+  }
+  return { type: 'entry', en: trimmed, ar: '', translit: '', text: '', audioUrl: '', audioCaption: '' };
+}
+
+async function parseBlocksToItems(blocks, pageSlug, token, audioCounterRef) {
+  const items = [];
+
   for (const block of blocks) {
     const type = block.type;
 
     if (type === 'heading_1' || type === 'heading_2' || type === 'heading_3') {
-      const text = richTextToPlain(block[type]?.rich_text);
-      if (text) parsed.push({ id: block.id, type, text });
-    } else if (type === 'paragraph') {
-      const text = richTextToPlain(block.paragraph?.rich_text);
-      if (text) parsed.push({ id: block.id, type: 'paragraph', text });
-    } else if (type === 'bulleted_list_item' || type === 'numbered_list_item') {
-      const text = richTextToPlain(block[type]?.rich_text);
-      if (text) parsed.push({ id: block.id, type, text });
+      const text = richTextToPlain(block[type]?.rich_text).trim();
+      if (text) {
+        items.push({ id: block.id, type: 'heading', en: text, ar: '', translit: '', text, audioUrl: '', audioCaption: '' });
+      }
+    } else if (type === 'paragraph' || type === 'bulleted_list_item' || type === 'numbered_list_item') {
+      const rawText = richTextToPlain(block[type]?.rich_text);
+      const lines = rawText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      for (let i = 0; i < lines.length; i++) {
+        const parsed = parsePhraseLine(lines[i]);
+        items.push({ id: `${block.id}-${i}`, ...parsed });
+      }
     } else if (type === 'quote' || type === 'callout') {
-      const text = richTextToPlain(block[type]?.rich_text);
-      if (text) parsed.push({ id: block.id, type, text });
-    } else if (type === 'divider') {
-      parsed.push({ id: block.id, type: 'divider' });
+      const text = richTextToPlain(block[type]?.rich_text).trim();
+      if (text) {
+        items.push({ id: block.id, type: 'note', en: '', ar: '', translit: '', text, audioUrl: '', audioCaption: '' });
+      }
     } else if (type === 'audio' || type === 'file') {
       const fileObj = block[type];
       const remoteUrl = getFileUrl(fileObj);
@@ -140,19 +176,31 @@ async function parseBlocks(blocks, pageSlug, token, audioCounterRef) {
       const caption = richTextToPlain(fileObj?.caption) || fileObj?.name || '';
       const baseName = `${pageSlug}-${audioCounterRef.count}-${block.id.slice(0, 6)}`;
       const saved = await downloadAudio(remoteUrl, baseName);
-      parsed.push({
-        id: block.id,
-        type: 'audio',
-        url: saved.url,
-        filename: saved.filename,
-        caption,
-      });
+
+      // Pair audio directly with the previous entry if it doesn't have audio yet
+      const prev = items[items.length - 1];
+      if (prev && prev.type === 'entry' && !prev.audioUrl) {
+        prev.audioUrl = saved.url;
+        prev.audioCaption = caption;
+      } else {
+        items.push({
+          id: block.id,
+          type: 'entry',
+          en: caption || 'Recorded Note',
+          ar: '',
+          translit: '',
+          text: '',
+          audioUrl: saved.url,
+          audioCaption: caption,
+        });
+      }
     }
   }
-  return parsed;
+
+  return items;
 }
 
-async function syncFromNotion() {
+async function fetchNotionDrafts() {
   loadEnv();
   const token = process.env.NOTION_TOKEN;
   const rawRootId = process.env.NOTION_ROOT_PAGE_ID;
@@ -169,39 +217,35 @@ async function syncFromNotion() {
     fs.mkdirSync(NOTION_AUDIO_DIR, { recursive: true });
   }
 
-  // Clean previous Notion audio files so removed clips don't stay stale
-  for (const f of fs.readdirSync(NOTION_AUDIO_DIR)) {
-    fs.unlinkSync(path.join(NOTION_AUDIO_DIR, f));
-  }
-
   const rootBlocks = await getAllChildBlocks(rootPageId, token);
   const childPageBlocks = rootBlocks.filter((b) => b.type === 'child_page');
 
-  const pages = [];
+  const drafts = [];
   let totalAudio = 0;
 
-  // Also check if the root page itself has audio/text blocks directly
+  // Root page direct content (if any)
   const rootAudioCounter = { count: 0 };
-  const rootDirectBlocks = await parseBlocks(
+  const rootDirectItems = await parseBlocksToItems(
     rootBlocks.filter((b) => b.type !== 'child_page'),
-    'root',
+    'main-lesson',
     token,
     rootAudioCounter
   );
-  if (rootDirectBlocks.length > 0) {
+  if (rootDirectItems.length > 0) {
     const rootInfo = await notionFetch(`/pages/${rootPageId}`, token);
-    const rootTitle =
-      richTextToPlain(rootInfo.properties?.title?.title) || 'Overview';
+    const rootTitle = richTextToPlain(rootInfo.properties?.title?.title) || 'Main Lesson';
     totalAudio += rootAudioCounter.count;
-    pages.push({
+    drafts.push({
       id: rootPageId,
+      slug: slugify(rootTitle),
       title: rootTitle,
-      slug: 'overview',
+      targetPage: 'lessons',
       lastEdited: rootInfo.last_edited_time,
-      blocks: rootDirectBlocks,
+      items: rootDirectItems,
     });
   }
 
+  // Child pages (each child page = 1 lesson file)
   for (const cp of childPageBlocks) {
     const pageInfo = await notionFetch(`/pages/${cp.id}`, token);
     const title =
@@ -211,44 +255,44 @@ async function syncFromNotion() {
     const pageSlug = slugify(title);
     const rawBlocks = await getAllChildBlocks(cp.id, token);
     const audioCounter = { count: 0 };
-    const blocks = await parseBlocks(rawBlocks, pageSlug, token, audioCounter);
+    const items = await parseBlocksToItems(rawBlocks, pageSlug, token, audioCounter);
     totalAudio += audioCounter.count;
 
-    pages.push({
+    drafts.push({
       id: cp.id,
-      title,
       slug: pageSlug,
+      title,
+      targetPage: 'lessons',
       lastEdited: pageInfo.last_edited_time,
-      blocks,
+      items,
     });
   }
 
   const payload = {
-    syncedAt: new Date().toISOString(),
-    pages,
+    fetchedAt: new Date().toISOString(),
+    drafts,
   };
-  fs.writeFileSync(NOTION_PAGES_FILE, JSON.stringify(payload, null, 2), 'utf8');
+  fs.writeFileSync(DRAFT_FILE, JSON.stringify(payload, null, 2), 'utf8');
 
-  const allRecordings = syncRecordings();
   return {
-    pagesCount: pages.length,
+    pagesCount: drafts.length,
     notionAudioCount: totalAudio,
-    totalRecordingsCount: allRecordings.length,
-    syncedAt: payload.syncedAt,
+    fetchedAt: payload.fetchedAt,
+    drafts,
   };
 }
 
 if (require.main === module) {
-  syncFromNotion()
+  fetchNotionDrafts()
     .then((res) => {
       console.log(
-        `Notion sync complete: ${res.pagesCount} page(s), ${res.notionAudioCount} Notion audio file(s), ${res.totalRecordingsCount} total recordings.`
+        `Fetched ${res.pagesCount} Notion lesson draft(s) and ${res.notionAudioCount} audio file(s) into admin/draft-lessons.json`
       );
     })
     .catch((err) => {
-      console.error('Notion sync failed:', err.message);
+      console.error('Notion fetch failed:', err.message);
       process.exit(1);
     });
 }
 
-module.exports = { syncFromNotion };
+module.exports = { fetchNotionDrafts, DRAFT_FILE };

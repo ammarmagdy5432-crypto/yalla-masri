@@ -1,0 +1,54 @@
+{
+  "fetchedAt": "2026-12-23T22:48:05.444Z",
+  "drafts": [
+    {
+      "id": "2b88d229-7f4e-80ac-8c16-faa38f8f4c4e",
+      "slug": "zz",
+      "title": "zz",
+      "targetPage": "lessons",
+      "lastEdited": "2026-12-23T22:20:00.000Z",
+      "items": [
+        {
+          "id": "43f8d229-7f4e-80e0-b2f9-d791905749fa-0",
+          "type": "entry",
+          "en": "hi",
+          "ar": "",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-80e0-b2f9-d791905749fa-1",
+          "type": "entry",
+          "en": "hello",
+          "ar": "",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-80a5-bee4-fbcaec88a426-0",
+          "type": "entry",
+          "en": "",
+          "ar": "عامل ايه",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-80fe-8978-e652fbf8178d-0",
+          "type": "entry",
+          "en": "",
+          "ar": "مش انا",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        }
+      ]
+    }
+  ]
+}

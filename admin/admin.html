@@ -8,6 +8,47 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .editor-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow);
+    }
+    .entry-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 0.6rem;
+      align-items: center;
+      padding: 0.75rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 0.65rem;
+    }
+    .entry-row input, .entry-row select {
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-family: inherit;
+      font-size: 0.9rem;
+      width: 100%;
+    }
+    .entry-audio {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      padding-top: 0.25rem;
+    }
+    @media (max-width: 820px) {
+      .entry-row { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
   <header class="site-header">
@@ -16,13 +57,13 @@
         <span class="brand-badge">م</span>
         <span>
           Yalla Masri
-          <span class="brand-sub">Ammar-Only Local Studio</span>
+          <span class="brand-sub">Ammar-Only Admin Studio</span>
         </span>
       </a>
       <nav class="nav-links">
         <a href="/" class="nav-link">Public Home</a>
-        <a href="/lessons.html" class="nav-link">Public Lessons</a>
-        <a href="/recordings.html" class="nav-link">Public Recordings</a>
+        <a href="/lessons.html" class="nav-link">Lessons</a>
+        <a href="/recordings.html" class="nav-link">Recordings</a>
         <a href="/admin" class="nav-link nav-cta active">🔐 Admin Studio</a>
       </nav>
     </div>
@@ -33,133 +74,47 @@
       <div class="container">
         <div class="section-header">
           <div>
-            <span class="badge terracotta">Localhost Only — Never Deployed to Vercel</span>
-            <h1 style="margin-top:0.4rem;">Ammar’s Content &amp; Notion Sync Studio</h1>
-            <p>Sync your regular Notion pages &amp; audio blocks, or record/upload extra clips locally, then push to GitHub so Vercel deploys automatically.</p>
+            <span class="badge terracotta">Localhost Only — Ammar’s Review &amp; Publish Studio</span>
+            <h1 style="margin-top:0.4rem;">Fetch, Organize, Edit &amp; Publish Lessons</h1>
+            <p>Pull your Notion files into drafts, edit the lesson title, choose which page it goes to, adjust any word/sentence &amp; its paired recording, then confirm to publish.</p>
+          </div>
+          <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+            <button id="fetch-notion-btn" type="button" class="btn btn-nile">🔄 Fetch from Notion (Draft)</button>
+            <button id="push-vercel-btn" type="button" class="btn btn-primary">🚀 Push All to Vercel</button>
           </div>
         </div>
 
-        <!-- Notion Sync Card -->
-        <div class="card" style="margin-bottom:2rem;border-left:5px solid var(--nile);">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
-            <div>
-              <h2>🔄 Sync from Notion</h2>
-              <p style="color:var(--ink-muted);margin-top:0.3rem;">
-                Pulls all child pages under <span class="code-inline">NOTION_ROOT_PAGE_ID</span>, downloads every audio block into <span class="code-inline">public/recordings/notion/</span>, and updates the site JSON.
-              </p>
-            </div>
-            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-              <button id="notion-sync-btn" type="button" class="btn btn-nile">🔄 Sync from Notion Now</button>
-              <button id="notion-publish-btn" type="button" class="btn btn-primary">🚀 Sync &amp; Publish to Vercel</button>
-            </div>
-          </div>
-          <div id="notion-toast" class="status-toast"></div>
+        <div id="admin-toast" class="status-toast" style="margin-bottom:1.5rem;"></div>
+
+        <!-- Drafts Section -->
+        <div style="margin-bottom:2.5rem;">
+          <h2 style="margin-bottom:0.8rem;">📝 Drafts Waiting for Your Review (<span id="draft-count">0</span>)</h2>
+          <div id="drafts-container"></div>
         </div>
 
-        <!-- Manual Upload / Mic Recorder -->
-        <section class="upload-panel">
-          <h2>🎙️ Add Manual Recording (Optional)</h2>
-          <p style="color:var(--ink-muted);font-size:0.92rem;margin-top:0.25rem;">
-            Saves directly into <span class="code-inline">public/recordings/manual/</span> and updates <span class="code-inline">public/data/recordings.json</span>.
-          </p>
-
-          <div class="recorder-bar">
-            <button type="button" id="start-mic-btn" class="btn btn-nile btn-sm">🎤 Start Mic Recording</button>
-            <button type="button" id="stop-mic-btn" class="btn btn-outline btn-sm" disabled>⏹ Stop</button>
-            <span id="mic-dot" class="rec-dot"></span>
-            <span id="mic-status" style="font-size:0.88rem;font-weight:600;color:var(--ink-muted);">Ready to record from microphone</span>
-            <audio id="mic-preview" controls style="display:none;height:36px;margin-left:auto;"></audio>
-          </div>
-
-          <form id="admin-upload-form">
-            <div class="form-grid">
-              <div class="form-field full">
-                <label for="rec-file">Audio File (optional if recorded with mic)</label>
-                <input id="rec-file" type="file" accept="audio/*" />
-              </div>
-
-              <div class="form-field">
-                <label for="rec-title">Title *</label>
-                <input id="rec-title" type="text" placeholder="e.g., Ordering Coffee in Cairo" required />
-              </div>
-
-              <div class="form-field">
-                <label for="rec-category">Category</label>
-                <select id="rec-category">
-                  <option value="Daily Phrases">Daily Phrases</option>
-                  <option value="Greetings">Greetings</option>
-                  <option value="Street & Transport">Street &amp; Transport</option>
-                  <option value="Food & Cafe">Food &amp; Cafe</option>
-                  <option value="Stories & Dialogues">Stories &amp; Dialogues</option>
-                  <option value="Pronunciation">Pronunciation</option>
-                </select>
-              </div>
-
-              <div class="form-field">
-                <label for="rec-arabic">Arabic Text (المصري)</label>
-                <input id="rec-arabic" class="ar" type="text" placeholder="مثلاً: عايز قهوة مظبوطة لو سمحت" />
-              </div>
-
-              <div class="form-field">
-                <label for="rec-translit">Transliteration</label>
-                <input id="rec-translit" type="text" placeholder="e.g., Aayez ahwa mazboota law samaht" />
-              </div>
-
-              <div class="form-field">
-                <label for="rec-meaning">English Meaning</label>
-                <input id="rec-meaning" type="text" placeholder="e.g., I'd like a medium-sweet coffee please" />
-              </div>
-
-              <div class="form-field">
-                <label for="rec-level">Level</label>
-                <select id="rec-level">
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate">Intermediate</option>
-                  <option value="Advanced">Advanced</option>
-                </select>
-              </div>
-
-              <div class="form-field full">
-                <label for="rec-notes">Notes (optional)</label>
-                <textarea id="rec-notes" rows="2"></textarea>
-              </div>
-            </div>
-
-            <div style="margin-top:1.1rem;display:flex;gap:0.75rem;align-items:center;">
-              <button type="submit" class="btn btn-primary">💾 Save Recording</button>
-              <span id="upload-toast" class="status-toast" style="margin-top:0;"></span>
-            </div>
-          </form>
-        </section>
-
-        <h2 style="margin-bottom:1rem;">Current Recordings (<span id="admin-count">0</span>)</h2>
-        <div id="admin-recordings-grid" class="grid-2"></div>
+        <!-- Published Lessons Section -->
+        <div>
+          <h2 style="margin-bottom:0.8rem;">✅ Published Lesson Files on Website (<span id="pub-count">0</span>)</h2>
+          <div id="published-container" class="grid-2"></div>
+        </div>
       </div>
     </section>
   </main>
 
   <script>
-    const syncBtn = document.getElementById('notion-sync-btn');
-    const publishBtn = document.getElementById('notion-publish-btn');
-    const notionToast = document.getElementById('notion-toast');
-    const uploadToast = document.getElementById('upload-toast');
-    const uploadForm = document.getElementById('admin-upload-form');
-    const fileInput = document.getElementById('rec-file');
-    const grid = document.getElementById('admin-recordings-grid');
-    const countEl = document.getElementById('admin-count');
+    const fetchBtn = document.getElementById('fetch-notion-btn');
+    const pushAllBtn = document.getElementById('push-vercel-btn');
+    const toastEl = document.getElementById('admin-toast');
+    const draftsContainer = document.getElementById('drafts-container');
+    const publishedContainer = document.getElementById('published-container');
+    const draftCountEl = document.getElementById('draft-count');
+    const pubCountEl = document.getElementById('pub-count');
 
-    const startMicBtn = document.getElementById('start-mic-btn');
-    const stopMicBtn = document.getElementById('stop-mic-btn');
-    const micDot = document.getElementById('mic-dot');
-    const micStatus = document.getElementById('mic-status');
-    const micPreview = document.getElementById('mic-preview');
-    let recordedBlob = null;
-    let mediaRecorder = null;
-    let recordedChunks = [];
+    let state = { drafts: [], published: [] };
 
-    function showToast(el, msg, isErr = false) {
-      el.textContent = msg;
-      el.className = `status-toast ${isErr ? 'err' : 'ok'}`;
+    function showToast(msg, isErr = false) {
+      toastEl.textContent = msg;
+      toastEl.className = `status-toast ${isErr ? 'err' : 'ok'}`;
     }
 
     function escapeHtml(str) {
@@ -170,161 +125,222 @@
         .replace(/"/g, '&quot;');
     }
 
-    async function loadRecordings() {
-      const res = await fetch('/api/admin/recordings');
-      const data = await res.json();
-      renderList(data.recordings || []);
+    async function loadState() {
+      const res = await fetch('/api/admin/state');
+      state = await res.json();
+      renderAll();
     }
 
-    function renderList(list) {
-      countEl.textContent = list.length;
-      if (!list.length) {
-        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No recordings yet. Sync from Notion or upload one above!</div>';
+    function renderAll() {
+      renderDrafts();
+      renderPublished();
+    }
+
+    function renderDrafts() {
+      const drafts = state.drafts || [];
+      draftCountEl.textContent = drafts.length;
+      if (!drafts.length) {
+        draftsContainer.innerHTML = `
+          <div class="empty-state">
+            No pending drafts. Click <strong>🔄 Fetch from Notion (Draft)</strong> above to pull your latest Notion pages for review, or click <strong>Edit</strong> on any published lesson below.
+          </div>
+        `;
         return;
       }
-      grid.innerHTML = '';
-      list.forEach((rec) => {
-        const card = document.createElement('article');
-        card.className = 'recording-card';
-        const isManual = rec.source === 'manual';
+
+      draftsContainer.innerHTML = '';
+      drafts.forEach((lesson, lIdx) => {
+        const card = document.createElement('div');
+        card.className = 'editor-card';
         card.innerHTML = `
-          <div class="recording-header">
-            <div>
-              <span class="badge ${isManual ? 'terracotta' : 'nile'}">${isManual ? 'Manual' : 'Notion'}</span>
-              <span class="badge">${escapeHtml(rec.category)}</span>
+          <div class="form-grid" style="margin-top:0;margin-bottom:1rem;">
+            <div class="form-field">
+              <label>Lesson Title (عنوان الدرس)</label>
+              <input type="text" class="lesson-title-input" value="${escapeHtml(lesson.title)}" />
             </div>
-            ${isManual ? '<button class="btn btn-outline btn-sm del-btn">🗑 Delete</button>' : ''}
+            <div class="form-field">
+              <label>Show on Page (تتحط في أنهي صفحة؟)</label>
+              <select class="lesson-page-select">
+                <option value="lessons" ${lesson.targetPage === 'lessons' ? 'selected' : ''}>Lessons Page</option>
+                <option value="recordings" ${lesson.targetPage === 'recordings' ? 'selected' : ''}>Recordings Page</option>
+                <option value="both" ${lesson.targetPage === 'both' ? 'selected' : ''}>Both Pages</option>
+              </select>
+            </div>
           </div>
-          <h3>${escapeHtml(rec.title)}</h3>
-          ${rec.arabic ? `<div class="phrase-ar ar" style="font-size:1.3rem;">${escapeHtml(rec.arabic)}</div>` : ''}
-          <audio controls preload="metadata" src="${escapeHtml(rec.url)}" style="width:100%;height:38px;"></audio>
+
+          <div class="items-list"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-top:1rem;">
+            <button type="button" class="btn btn-outline btn-sm add-entry-btn">+ Add Word / Entry</button>
+            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+              <button type="button" class="btn btn-nile btn-sm save-local-btn">✅ Confirm &amp; Save Locally</button>
+              <button type="button" class="btn btn-primary btn-sm save-push-btn">🚀 Confirm &amp; Publish to Vercel</button>
+            </div>
+          </div>
         `;
-        if (isManual) {
-          card.querySelector('.del-btn').addEventListener('click', async () => {
-            if (!confirm(`Delete "${rec.title}"?`)) return;
-            const res = await fetch(`/api/admin/recordings/${encodeURIComponent(rec.id)}`, { method: 'DELETE' });
-            const data = await res.json();
-            renderList(data.recordings || []);
+
+        const titleInput = card.querySelector('.lesson-title-input');
+        const pageSelect = card.querySelector('.lesson-page-select');
+        const itemsList = card.querySelector('.items-list');
+
+        function renderItems() {
+          itemsList.innerHTML = '';
+          (lesson.items || []).forEach((item, idx) => {
+            const row = document.createElement('div');
+            row.className = 'entry-row';
+            if (item.type === 'heading' || item.type === 'note') {
+              row.innerHTML = `
+                <select class="it-type">
+                  <option value="heading" ${item.type === 'heading' ? 'selected' : ''}>Section Heading</option>
+                  <option value="note" ${item.type === 'note' ? 'selected' : ''}>Note / Tip</option>
+                  <option value="entry">Word / Phrase</option>
+                </select>
+                <input type="text" class="it-text" style="grid-column:span 2;" placeholder="Text..." value="${escapeHtml(item.text || item.en)}" />
+                <button type="button" class="btn btn-outline btn-sm del-item-btn">🗑</button>
+              `;
+              row.querySelector('.it-type').addEventListener('change', (e) => {
+                item.type = e.target.value;
+                renderItems();
+              });
+              row.querySelector('.it-text').addEventListener('input', (e) => {
+                item.text = e.target.value;
+                item.en = e.target.value;
+              });
+            } else {
+              row.innerHTML = `
+                <input type="text" class="it-en" placeholder="Word / English" value="${escapeHtml(item.en)}" />
+                <input type="text" class="it-ar ar" placeholder="كلمة (عربي)" value="${escapeHtml(item.ar)}" />
+                <input type="text" class="it-tr" placeholder="kelma (Franco)" value="${escapeHtml(item.translit)}" />
+                <button type="button" class="btn btn-outline btn-sm del-item-btn">🗑</button>
+                ${item.audioUrl ? `
+                  <div class="entry-audio">
+                    <span class="badge nile">🎙️ Paired Recording</span>
+                    <audio controls preload="metadata" src="${escapeHtml(item.audioUrl)}" style="height:34px;flex:1;min-width:200px;"></audio>
+                  </div>
+                ` : ''}
+              `;
+              row.querySelector('.it-en').addEventListener('input', (e) => (item.en = e.target.value));
+              row.querySelector('.it-ar').addEventListener('input', (e) => (item.ar = e.target.value));
+              row.querySelector('.it-tr').addEventListener('input', (e) => (item.translit = e.target.value));
+            }
+            row.querySelector('.del-item-btn').addEventListener('click', () => {
+              lesson.items.splice(idx, 1);
+              renderItems();
+            });
+            itemsList.appendChild(row);
           });
         }
-        grid.appendChild(card);
+
+        renderItems();
+
+        card.querySelector('.add-entry-btn').addEventListener('click', () => {
+          lesson.items = lesson.items || [];
+          lesson.items.push({ id: `manual-${Date.now()}`, type: 'entry', en: '', ar: '', translit: '', text: '', audioUrl: '' });
+          renderItems();
+        });
+
+        async function confirmPublish(pushToVercel) {
+          lesson.title = titleInput.value.trim();
+          lesson.targetPage = pageSelect.value;
+          const res = await fetch('/api/admin/publish-lesson', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lesson, pushToVercel }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showToast(data.error || 'Publish failed', true);
+            return;
+          }
+          state.drafts = data.drafts || [];
+          state.published = data.published || [];
+          renderAll();
+          showToast(`Published "${lesson.title}"! ${data.gitMessage || ''}`);
+        }
+
+        card.querySelector('.save-local-btn').addEventListener('click', () => confirmPublish(false));
+        card.querySelector('.save-push-btn').addEventListener('click', () => confirmPublish(true));
+
+        draftsContainer.appendChild(card);
       });
     }
 
-    syncBtn.addEventListener('click', async () => {
-      syncBtn.disabled = true;
-      syncBtn.textContent = '⏳ Syncing from Notion...';
-      try {
-        const res = await fetch('/api/admin/sync-notion', { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Sync failed');
-        showToast(
-          notionToast,
-          `Synced ${data.pagesCount} Notion page(s) and ${data.notionAudioCount} audio file(s)! Ready to push to Vercel.`
-        );
-        loadRecordings();
-      } catch (err) {
-        showToast(notionToast, err.message, true);
-      } finally {
-        syncBtn.disabled = false;
-        syncBtn.textContent = '🔄 Sync from Notion Now';
-      }
-    });
-
-    publishBtn.addEventListener('click', async () => {
-      publishBtn.disabled = true;
-      publishBtn.textContent = '⏳ Syncing & Pushing...';
-      try {
-        const res = await fetch('/api/admin/sync-and-publish', { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Sync & publish failed');
-        showToast(
-          notionToast,
-          `Synced ${data.pagesCount} page(s), ${data.notionAudioCount} audio file(s). ${data.gitMessage}`
-        );
-        loadRecordings();
-      } catch (err) {
-        showToast(notionToast, err.message, true);
-      } finally {
-        publishBtn.disabled = false;
-        publishBtn.textContent = '🚀 Sync & Publish to Vercel';
-      }
-    });
-
-    startMicBtn.addEventListener('click', async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        recordedChunks = [];
-        recordedBlob = null;
-        mediaRecorder = new MediaRecorder(stream);
-        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
-        mediaRecorder.onstop = () => {
-          recordedBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-          micPreview.src = URL.createObjectURL(recordedBlob);
-          micPreview.style.display = 'block';
-          micStatus.textContent = 'Recorded! Fill details and click Save Recording.';
-          stream.getTracks().forEach((t) => t.stop());
-        };
-        mediaRecorder.start();
-        micDot.classList.add('active');
-        micStatus.textContent = 'Recording...';
-        startMicBtn.disabled = true;
-        stopMicBtn.disabled = false;
-      } catch {
-        showToast(uploadToast, 'Microphone access denied.', true);
-      }
-    });
-
-    stopMicBtn.addEventListener('click', () => {
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-      micDot.classList.remove('active');
-      startMicBtn.disabled = false;
-      stopMicBtn.disabled = true;
-    });
-
-    uploadForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const file = fileInput.files[0];
-      const blob = file || recordedBlob;
-      if (!blob) {
-        showToast(uploadToast, 'Select a file or record with your mic first.', true);
+    function renderPublished() {
+      const list = state.published || [];
+      pubCountEl.textContent = list.length;
+      if (!list.length) {
+        publishedContainer.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No published lessons yet.</div>';
         return;
       }
-      const titleVal = document.getElementById('rec-title').value.trim();
-      const filename = file ? file.name : `${titleVal.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'clip'}.webm`;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const res = await fetch('/api/admin/recordings', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              filename,
-              dataBase64: reader.result,
-              title: titleVal,
-              category: document.getElementById('rec-category').value,
-              level: document.getElementById('rec-level').value,
-              arabic: document.getElementById('rec-arabic').value,
-              transliteration: document.getElementById('rec-translit').value,
-              meaning: document.getElementById('rec-meaning').value,
-              notes: document.getElementById('rec-notes').value,
-            }),
-          });
+      publishedContainer.innerHTML = '';
+      list.forEach((lesson) => {
+        const audioCount = (lesson.items || []).filter((i) => i.audioUrl).length;
+        const card = document.createElement('article');
+        card.className = 'card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+            <span class="badge nile">Page: ${escapeHtml(lesson.targetPage)}</span>
+            <span class="badge">${(lesson.items || []).length} items · ${audioCount} audio</span>
+          </div>
+          <h3 style="margin-bottom:0.75rem;">${escapeHtml(lesson.title)}</h3>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a href="/lesson.html?id=${encodeURIComponent(lesson.slug)}" target="_blank" class="btn btn-outline btn-sm">👁 View</a>
+            <button type="button" class="btn btn-nile btn-sm edit-pub-btn">✏️ Edit</button>
+            <button type="button" class="btn btn-outline btn-sm del-pub-btn">🗑 Remove</button>
+          </div>
+        `;
+        card.querySelector('.edit-pub-btn').addEventListener('click', () => {
+          state.drafts.unshift(JSON.parse(JSON.stringify(lesson)));
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        card.querySelector('.del-pub-btn').addEventListener('click', async () => {
+          if (!confirm(`Remove "${lesson.title}" from the website?`)) return;
+          const res = await fetch(`/api/admin/published-lesson/${encodeURIComponent(lesson.slug)}`, { method: 'DELETE' });
           const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Upload failed');
-          uploadForm.reset();
-          recordedBlob = null;
-          micPreview.style.display = 'none';
-          showToast(uploadToast, 'Saved! Ready to push to Vercel.');
-          renderList(data.recordings || []);
-        } catch (err) {
-          showToast(uploadToast, err.message, true);
-        }
-      };
-      reader.readAsDataURL(blob);
+          state.published = data.published || [];
+          renderAll();
+          showToast(`Removed "${lesson.title}". Click "Push All to Vercel" to update the live site.`);
+        });
+        publishedContainer.appendChild(card);
+      });
+    }
+
+    fetchBtn.addEventListener('click', async () => {
+      fetchBtn.disabled = true;
+      fetchBtn.textContent = '⏳ Fetching from Notion...';
+      try {
+        const res = await fetch('/api/admin/fetch-notion', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Fetch failed');
+        state.drafts = data.drafts || [];
+        renderAll();
+        showToast(`Fetched ${data.pagesCount} lesson(s) & ${data.notionAudioCount} recording(s) into Drafts! Review & edit below before publishing.`);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        fetchBtn.disabled = false;
+        fetchBtn.textContent = '🔄 Fetch from Notion (Draft)';
+      }
     });
 
-    loadRecordings();
+    pushAllBtn.addEventListener('click', async () => {
+      pushAllBtn.disabled = true;
+      pushAllBtn.textContent = '⏳ Pushing...';
+      try {
+        const res = await fetch('/api/admin/push-vercel', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Push failed');
+        showToast(data.gitMessage || 'Pushed to Vercel!');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        pushAllBtn.disabled = false;
+        pushAllBtn.textContent = '🚀 Push All to Vercel';
+      }
+    });
+
+    loadState();
   </script>
 </body>
 </html>
