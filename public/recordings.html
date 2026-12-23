@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audio Recordings | Yalla Masri (يلا مصري)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-badge">م</span>
+        <span>
+          Yalla Masri
+          <span class="brand-sub">Egyptian Arabic Studio</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/lessons.html" class="nav-link">Lessons &amp; Quiz</a>
+        <a href="/recordings.html" class="nav-link nav-cta active">🎙️ Audio Recordings</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h1>🎙️ Audio Recordings Library</h1>
+            <p>Listen to real Egyptian Arabic recordings, slow down playback speed to catch every syllable, and practice along.</p>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input id="rec-search" class="search-input" type="search" placeholder="Search recordings by title, Arabic, or meaning..." />
+          <span id="rec-count" class="badge">0 recordings</span>
+        </div>
+
+        <div id="rec-chips" class="chips"></div>
+        <div id="recordings-grid" class="grid-2"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>Yalla Masri (يلا مصري)</strong> — Audio Recordings Library</span>
+      <span><a href="/">Home</a> · <a href="/lessons.html">Lessons</a></span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

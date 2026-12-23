@@ -1,0 +1,13 @@
+{
+  "name": "yalla-masri",
+  "version": "1.0.0",
+  "description": "Yalla Masri — Interactive Egyptian Arabic learning website synced with Notion and deployable to Vercel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "sync": "node scripts/sync-recordings.js",
+    "sync:notion": "node scripts/sync-notion.js"
+  },
+  "keywords": ["egyptian-arabic", "language-learning", "notion", "vercel", "audio"],
+  "license": "MIT"
+}

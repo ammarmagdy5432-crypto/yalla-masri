@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yalla Masri | يلا مصري — Learn Egyptian Arabic</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-badge">م</span>
+        <span>
+          Yalla Masri
+          <span class="brand-sub">Egyptian Arabic Studio</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link active">Home</a>
+        <a href="/lessons.html" class="nav-link">Lessons &amp; Quiz</a>
+        <a href="/recordings.html" class="nav-link nav-cta">🎙️ Audio Recordings</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="pill">🇪🇬 اتكلم مصري بطلاقة — Speak Like a Local</span>
+          <h1>Learn <span class="accent">Egyptian Arabic</span> the way it’s actually spoken.</h1>
+          <p class="lead">
+            Master everyday Cairo phrases, street expressions, pronunciation, and real voice recordings.
+            Practice with interactive lessons and listen to native audio clips anytime.
+          </p>
+          <div class="hero-actions">
+            <a href="/lessons.html" class="btn btn-primary">Start Learning Lessons →</a>
+            <a href="/recordings.html" class="btn btn-secondary">🎙️ Open Recordings Library</a>
+          </div>
+        </div>
+
+        <aside class="wod-card" id="wod-container">
+          <div class="wod-tag">✨ Phrase of the Day — جملة اليوم</div>
+          <div class="wod-ar ar" id="wod-ar">...</div>
+          <div class="wod-translit" id="wod-translit">...</div>
+          <div class="wod-meaning" id="wod-meaning">...</div>
+          <div class="wod-example" id="wod-note">...</div>
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+            <button type="button" id="wod-speak" class="btn btn-nile btn-sm">🔊 Listen</button>
+            <button type="button" id="wod-next" class="btn btn-outline btn-sm">↻ Another Phrase</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Why Egyptian Arabic (المصري)?</h2>
+            <p>Understood across the entire Arab world thanks to cinema, music, and warmth.</p>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-icon">🗣️</div>
+            <h3>Natural Street Pronunciation</h3>
+            <p style="color:var(--ink-muted);margin-top:0.4rem;">
+              Learn key Egyptian sound shifts like <strong>ج → g</strong> (<em>gameel</em>) and <strong>ق → glottal stop</strong> (<em>’ahwa</em>).
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon warm">🎙️</div>
+            <h3>Native Audio Library</h3>
+            <p style="color:var(--ink-muted);margin-top:0.4rem;">
+              Visit the <a href="/recordings.html" style="color:var(--terracotta);font-weight:700;">Recordings Page</a> to listen to real spoken Egyptian clips with adjustable playback speed.
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon gold">⚡</div>
+            <h3>Bite-Sized Quizzes</h3>
+            <p style="color:var(--ink-muted);margin-top:0.4rem;">
+              Test your comprehension immediately with interactive flashcards and multiple-choice drills.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0.5rem;">
+      <div class="container">
+        <div class="card" style="background:linear-gradient(135deg,#14213d,#1f7a73);color:#fff;padding:2.2rem;">
+          <div class="section-header" style="margin-bottom:0;">
+            <div>
+              <h2 style="color:#fff;">Practice with real Egyptian voice clips</h2>
+              <p style="color:rgba(255,255,255,0.84);margin-top:0.35rem;">
+                Head over to the Audio Recordings library to hear natural pronunciation, speed it down to 0.75x, and follow along.
+              </p>
+            </div>
+            <a href="/recordings.html" class="btn btn-primary">Go to Recordings Page →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>Yalla Masri (يلا مصري)</strong> — Built for learning Egyptian Arabic</span>
+      <span><a href="/lessons.html">Lessons</a> · <a href="/recordings.html">Recordings</a></span>
+    </div>
+  </footer>
+
+  <script src="/lessons-data.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

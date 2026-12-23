@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lessons &amp; Quiz | Yalla Masri (يلا مصري)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-badge">م</span>
+        <span>
+          Yalla Masri
+          <span class="brand-sub">Egyptian Arabic Studio</span>
+        </span>
+      </a>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">Home</a>
+        <a href="/lessons.html" class="nav-link active">Lessons &amp; Quiz</a>
+        <a href="/recordings.html" class="nav-link nav-cta">🎙️ Audio Recordings</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Notion Synced Lesson Pages (hidden automatically if none synced yet) -->
+    <section id="notion-lessons-section" class="section" style="display:none;padding-bottom:1rem;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="badge nile">From Ammar’s Notebook</span>
+            <h1 style="margin-top:0.35rem;">Egyptian Arabic Notes &amp; Audio Lessons</h1>
+            <p>Lessons, dialogues, and voice notes curated directly for learners.</p>
+          </div>
+        </div>
+        <div id="notion-pages-list" class="grid-2"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Essential Egyptian Phrases</h2>
+            <p>Browse everyday phrases by topic, hear the pronunciation, and test yourself below.</p>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <input id="lesson-search" class="search-input" type="search" placeholder="Search Arabic, Franco/transliteration, or English..." />
+        </div>
+
+        <div id="lesson-chips" class="chips"></div>
+        <div id="lessons-grid" class="grid-2"></div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:0;">
+      <div class="container">
+        <div class="quiz-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.8rem;">
+            <div>
+              <span class="badge terracotta">Quick Practice</span>
+              <h2 style="margin-top:0.35rem;">What does this Egyptian phrase mean?</h2>
+            </div>
+            <button type="button" id="quiz-next" class="btn btn-outline btn-sm">Next Question →</button>
+          </div>
+          <div id="quiz-prompt" style="margin-top:1.1rem;"></div>
+          <div id="quiz-options" class="quiz-options"></div>
+          <p id="quiz-feedback" style="margin-top:1rem;font-weight:700;"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>Yalla Masri (يلا مصري)</strong> — Interactive Lessons</span>
+      <span><a href="/">Home</a> · <a href="/recordings.html">Recordings</a></span>
+    </div>
+  </footer>
+
+  <script src="/lessons-data.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
