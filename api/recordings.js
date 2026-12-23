@@ -1,12 +1,12 @@
 const fs = require('fs');
 const path = require('path');
-const { fetchLiveNotionPages } = require('./notion');
+const { fetchLiveNotionPages } = require('../lib/notion');
 
 module.exports = async function handler(req, res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
   try {
     const recordings = [];
 
-    // 1. Live audio blocks from Notion (always fresh URLs)
     const notionData = await fetchLiveNotionPages();
     for (const page of notionData.pages || []) {
       for (const block of page.blocks || []) {
@@ -25,7 +25,6 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // 2. Include any static manual recordings committed in public/data/recordings.json
     const staticFile = path.join(process.cwd(), 'public', 'data', 'recordings.json');
     if (fs.existsSync(staticFile)) {
       const staticJson = JSON.parse(fs.readFileSync(staticFile, 'utf8'));
@@ -38,8 +37,10 @@ module.exports = async function handler(req, res) {
 
     recordings.sort((a, b) => new Date(b.addedAt) - new Date(a.addedAt));
     res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=60');
-    res.status(200).json({ recordings });
+    res.statusCode = 200;
+    res.end(JSON.stringify({ recordings }));
   } catch (err) {
-    res.status(500).json({ error: err.message, recordings: [] });
+    res.statusCode = 500;
+    res.end(JSON.stringify({ error: err.message, recordings: [] }));
   }
 };
