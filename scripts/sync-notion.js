@@ -159,7 +159,7 @@ async function syncFromNotion() {
   const token = process.env.NOTION_TOKEN;
   const rawRootId = process.env.NOTION_ROOT_PAGE_ID;
 
-  if (!token || token.includes('your_notion_integration_token')) {
+  if (!token || token.includes('your_notion_integration_token') || token.includes('paste_your_notion_token_here')) {
     throw new Error('Missing NOTION_TOKEN in .env file.');
   }
   if (!rawRootId || rawRootId.includes('your_notion_parent_page_id')) {

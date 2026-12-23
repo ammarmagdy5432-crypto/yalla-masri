@@ -1,8 +1,12 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const { syncRecordings, MANUAL_DIR, MANUAL_META_FILE } = require('./scripts/sync-recordings');
 const { syncFromNotion } = require('./scripts/sync-notion');
+
+const execFileAsync = promisify(execFile);
 
 const PORT = process.env.PORT || 3000;
 const ROOT_DIR = __dirname;
@@ -146,6 +150,29 @@ const server = http.createServer(async (req, res) => {
     try {
       const result = await syncFromNotion();
       return sendJson(res, 200, result);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  // LOCAL-ONLY ADMIN API: Sync from Notion & Push to GitHub/Vercel
+  if (req.method === 'POST' && pathname === '/api/admin/sync-and-publish') {
+    try {
+      const result = await syncFromNotion();
+      await execFileAsync('git', ['add', 'public/'], { cwd: ROOT_DIR });
+      const { stdout: statusOut } = await execFileAsync('git', ['status', '--porcelain', 'public/'], {
+        cwd: ROOT_DIR,
+      });
+      if (!statusOut.trim()) {
+        return sendJson(res, 200, { ...result, pushed: false, gitMessage: 'No new changes to push.' });
+      }
+      await execFileAsync('git', ['commit', '-m', 'Sync Notion lessons and recordings'], { cwd: ROOT_DIR });
+      await execFileAsync('git', ['push', 'origin', 'main'], { cwd: ROOT_DIR });
+      return sendJson(res, 200, {
+        ...result,
+        pushed: true,
+        gitMessage: 'Pushed to GitHub! Vercel is deploying now.',
+      });
     } catch (err) {
       return sendJson(res, 400, { error: err.message });
     }

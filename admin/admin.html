@@ -48,7 +48,10 @@
                 Pulls all child pages under <span class="code-inline">NOTION_ROOT_PAGE_ID</span>, downloads every audio block into <span class="code-inline">public/recordings/notion/</span>, and updates the site JSON.
               </p>
             </div>
-            <button id="notion-sync-btn" type="button" class="btn btn-nile">🔄 Sync from Notion Now</button>
+            <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+              <button id="notion-sync-btn" type="button" class="btn btn-nile">🔄 Sync from Notion Now</button>
+              <button id="notion-publish-btn" type="button" class="btn btn-primary">🚀 Sync &amp; Publish to Vercel</button>
+            </div>
           </div>
           <div id="notion-toast" class="status-toast"></div>
         </div>
@@ -137,6 +140,7 @@
 
   <script>
     const syncBtn = document.getElementById('notion-sync-btn');
+    const publishBtn = document.getElementById('notion-publish-btn');
     const notionToast = document.getElementById('notion-toast');
     const uploadToast = document.getElementById('upload-toast');
     const uploadForm = document.getElementById('admin-upload-form');
@@ -224,6 +228,26 @@
       } finally {
         syncBtn.disabled = false;
         syncBtn.textContent = '🔄 Sync from Notion Now';
+      }
+    });
+
+    publishBtn.addEventListener('click', async () => {
+      publishBtn.disabled = true;
+      publishBtn.textContent = '⏳ Syncing & Pushing...';
+      try {
+        const res = await fetch('/api/admin/sync-and-publish', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Sync & publish failed');
+        showToast(
+          notionToast,
+          `Synced ${data.pagesCount} page(s), ${data.notionAudioCount} audio file(s). ${data.gitMessage}`
+        );
+        loadRecordings();
+      } catch (err) {
+        showToast(notionToast, err.message, true);
+      } finally {
+        publishBtn.disabled = false;
+        publishBtn.textContent = '🚀 Sync & Publish to Vercel';
       }
     });
 
