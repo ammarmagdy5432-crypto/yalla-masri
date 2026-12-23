@@ -321,17 +321,26 @@ function renderLessonFileCards(container, lessons) {
             <div class="phrase-ar ar" style="font-size:1.5rem;">${escapeHtml(item.ar)}</div>
             <div class="phrase-translit">${escapeHtml(item.translit)}</div>
           </div>
-          ${item.audioUrl ? `
-            <div class="audio-wrap" style="margin-top:0.5rem;">
-              <audio controls preload="metadata" src="${escapeHtml(item.audioUrl)}"></audio>
-              <div class="speed-controls">
-                <span>Recorded Note</span>
-                <div class="speed-btns">
-                  <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
-                  <button type="button" class="speed-btn active" data-rate="1">1x</button>
-                  <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
+          ${(item.imageUrl || item.audioUrl) ? `
+            <div style="display:flex;flex-direction:column;gap:0.75rem;margin-top:0.65rem;">
+              ${item.imageUrl ? `
+                <div>
+                  <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.en || item.ar || 'Lesson image')}" style="max-width:100%;max-height:280px;border-radius:14px;border:1px solid var(--border);object-fit:cover;display:block;" />
                 </div>
-              </div>
+              ` : ''}
+              ${item.audioUrl ? `
+                <div class="audio-wrap">
+                  <audio controls preload="metadata" src="${escapeHtml(item.audioUrl)}"></audio>
+                  <div class="speed-controls">
+                    <span>Recorded Note</span>
+                    <div class="speed-btns">
+                      <button type="button" class="speed-btn" data-rate="0.75">0.75x</button>
+                      <button type="button" class="speed-btn active" data-rate="1">1x</button>
+                      <button type="button" class="speed-btn" data-rate="1.25">1.25x</button>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
             </div>
           ` : ''}
         `;

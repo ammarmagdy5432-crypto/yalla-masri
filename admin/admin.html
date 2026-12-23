@@ -208,20 +208,60 @@
               });
             } else {
               row.innerHTML = `
-                <input type="text" class="it-en" placeholder="Word / English" value="${escapeHtml(item.en)}" />
-                <input type="text" class="it-ar ar" placeholder="كلمة (عربي)" value="${escapeHtml(item.ar)}" />
-                <input type="text" class="it-tr" placeholder="kelma (Franco)" value="${escapeHtml(item.translit)}" />
+                <input type="text" class="it-en" placeholder="Translation / English" value="${escapeHtml(item.en)}" />
+                <input type="text" class="it-ar ar" placeholder="عربي" value="${escapeHtml(item.ar)}" />
+                <input type="text" class="it-tr" placeholder="Franco" value="${escapeHtml(item.translit)}" />
                 <button type="button" class="btn btn-outline btn-sm del-item-btn">🗑</button>
-                ${item.audioUrl ? `
-                  <div class="entry-audio">
-                    <span class="badge nile">🎙️ Paired Recording</span>
-                    <audio controls preload="metadata" src="${escapeHtml(item.audioUrl)}" style="height:34px;flex:1;min-width:200px;"></audio>
+                <div class="entry-audio" style="justify-content:space-between;">
+                  <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+                    ${item.imageUrl ? `<img src="${escapeHtml(item.imageUrl)}" alt="" style="height:48px;width:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />` : ''}
+                    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                      🖼️ ${item.imageUrl ? 'Change Image' : 'Add Image'}
+                      <input type="file" accept="image/*" class="it-img-file" style="display:none;" />
+                    </label>
+                    ${item.imageUrl ? '<button type="button" class="btn btn-outline btn-sm rem-img-btn">✕</button>' : ''}
                   </div>
-                ` : ''}
+                  <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;flex:1;justify-content:flex-end;">
+                    ${item.audioUrl ? `<audio controls preload="metadata" src="${escapeHtml(item.audioUrl)}" style="height:34px;min-width:190px;"></audio>` : ''}
+                    <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+                      🎙️ ${item.audioUrl ? 'Change Audio' : 'Add Audio'}
+                      <input type="file" accept="audio/*" class="it-aud-file" style="display:none;" />
+                    </label>
+                    ${item.audioUrl ? '<button type="button" class="btn btn-outline btn-sm rem-aud-btn">✕</button>' : ''}
+                  </div>
+                </div>
               `;
               row.querySelector('.it-en').addEventListener('input', (e) => (item.en = e.target.value));
               row.querySelector('.it-ar').addEventListener('input', (e) => (item.ar = e.target.value));
               row.querySelector('.it-tr').addEventListener('input', (e) => (item.translit = e.target.value));
+
+              async function uploadAsset(file, kind) {
+                const reader = new FileReader();
+                reader.onload = async () => {
+                  const res = await fetch('/api/admin/upload-asset', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: file.name, kind, dataBase64: reader.result }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) return showToast(data.error || 'Upload failed', true);
+                  if (kind === 'image') item.imageUrl = data.url;
+                  else item.audioUrl = data.url;
+                  renderItems();
+                };
+                reader.readAsDataURL(file);
+              }
+
+              row.querySelector('.it-img-file').addEventListener('change', (e) => {
+                if (e.target.files[0]) uploadAsset(e.target.files[0], 'image');
+              });
+              row.querySelector('.it-aud-file').addEventListener('change', (e) => {
+                if (e.target.files[0]) uploadAsset(e.target.files[0], 'audio');
+              });
+              const remImg = row.querySelector('.rem-img-btn');
+              if (remImg) remImg.addEventListener('click', () => { item.imageUrl = ''; renderItems(); });
+              const remAud = row.querySelector('.rem-aud-btn');
+              if (remAud) remAud.addEventListener('click', () => { item.audioUrl = ''; renderItems(); });
             }
             row.querySelector('.del-item-btn').addEventListener('click', () => {
               lesson.items.splice(idx, 1);
@@ -235,7 +275,7 @@
 
         card.querySelector('.add-entry-btn').addEventListener('click', () => {
           lesson.items = lesson.items || [];
-          lesson.items.push({ id: `manual-${Date.now()}`, type: 'entry', en: '', ar: '', translit: '', text: '', audioUrl: '' });
+          lesson.items.push({ id: `manual-${Date.now()}`, type: 'entry', en: '', ar: '', translit: '', text: '', imageUrl: '', audioUrl: '' });
           renderItems();
         });
 

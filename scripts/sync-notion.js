@@ -4,9 +4,11 @@ const path = require('path');
 const ROOT_DIR = path.join(__dirname, '..');
 const ENV_FILE = path.join(ROOT_DIR, '.env');
 const NOTION_AUDIO_DIR = path.join(ROOT_DIR, 'public', 'recordings', 'notion');
+const NOTION_IMAGE_DIR = path.join(ROOT_DIR, 'public', 'images', 'notion');
 const DRAFT_FILE = path.join(ROOT_DIR, 'admin', 'draft-lessons.json');
 
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.ogg', '.webm', '.aac', '.flac']);
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg']);
 const ARABIC_RE = /[\u0600-\u06FF]/;
 
 function loadEnv() {
@@ -100,6 +102,32 @@ async function downloadAudio(url, targetBaseName) {
   };
 }
 
+async function downloadImage(url, targetBaseName) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`Failed to download image (${res.status})`);
+  }
+  const urlPath = new URL(url).pathname;
+  let ext = path.extname(urlPath).toLowerCase();
+  if (!IMAGE_EXTENSIONS.has(ext)) {
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('png')) ext = '.png';
+    else if (contentType.includes('webp')) ext = '.webp';
+    else if (contentType.includes('gif')) ext = '.gif';
+    else if (contentType.includes('svg')) ext = '.svg';
+    else ext = '.jpg';
+  }
+
+  const filename = `${targetBaseName}${ext}`;
+  const outPath = path.join(NOTION_IMAGE_DIR, filename);
+  const buffer = Buffer.from(await res.arrayBuffer());
+  fs.writeFileSync(outPath, buffer);
+  return {
+    filename,
+    url: `/images/notion/${encodeURIComponent(filename)}`,
+  };
+}
+
 function getFileUrl(fileBlock) {
   if (!fileBlock) return null;
   if (fileBlock.type === 'file' && fileBlock.file) return fileBlock.file.url;
@@ -128,18 +156,19 @@ function parsePhraseLine(line) {
       ar: ar || (parts.length === 2 && !nonArabic[1] ? '' : ''),
       translit: nonArabic[1] || '',
       text: '',
+      imageUrl: '',
       audioUrl: '',
       audioCaption: '',
     };
   }
 
   if (ARABIC_RE.test(trimmed)) {
-    return { type: 'entry', en: '', ar: trimmed, translit: '', text: '', audioUrl: '', audioCaption: '' };
+    return { type: 'entry', en: '', ar: trimmed, translit: '', text: '', imageUrl: '', audioUrl: '', audioCaption: '' };
   }
-  return { type: 'entry', en: trimmed, ar: '', translit: '', text: '', audioUrl: '', audioCaption: '' };
+  return { type: 'entry', en: trimmed, ar: '', translit: '', text: '', imageUrl: '', audioUrl: '', audioCaption: '' };
 }
 
-async function parseBlocksToItems(blocks, pageSlug, token, audioCounterRef) {
+async function parseBlocksToItems(blocks, pageSlug, token, counters) {
   const items = [];
 
   for (const block of blocks) {
@@ -148,7 +177,7 @@ async function parseBlocksToItems(blocks, pageSlug, token, audioCounterRef) {
     if (type === 'heading_1' || type === 'heading_2' || type === 'heading_3') {
       const text = richTextToPlain(block[type]?.rich_text).trim();
       if (text) {
-        items.push({ id: block.id, type: 'heading', en: text, ar: '', translit: '', text, audioUrl: '', audioCaption: '' });
+        items.push({ id: block.id, type: 'heading', en: text, ar: '', translit: '', text, imageUrl: '', audioUrl: '', audioCaption: '' });
       }
     } else if (type === 'paragraph' || type === 'bulleted_list_item' || type === 'numbered_list_item') {
       const rawText = richTextToPlain(block[type]?.rich_text);
@@ -160,7 +189,31 @@ async function parseBlocksToItems(blocks, pageSlug, token, audioCounterRef) {
     } else if (type === 'quote' || type === 'callout') {
       const text = richTextToPlain(block[type]?.rich_text).trim();
       if (text) {
-        items.push({ id: block.id, type: 'note', en: '', ar: '', translit: '', text, audioUrl: '', audioCaption: '' });
+        items.push({ id: block.id, type: 'note', en: '', ar: '', translit: '', text, imageUrl: '', audioUrl: '', audioCaption: '' });
+      }
+    } else if (type === 'image') {
+      const remoteUrl = getFileUrl(block.image);
+      if (!remoteUrl) continue;
+      counters.image += 1;
+      const caption = richTextToPlain(block.image?.caption) || '';
+      const baseName = `${pageSlug}-img-${counters.image}-${block.id.slice(0, 6)}`;
+      const saved = await downloadImage(remoteUrl, baseName);
+
+      const prev = items[items.length - 1];
+      if (prev && prev.type === 'entry' && !prev.imageUrl) {
+        prev.imageUrl = saved.url;
+      } else {
+        items.push({
+          id: block.id,
+          type: 'entry',
+          en: caption || 'Image',
+          ar: '',
+          translit: '',
+          text: '',
+          imageUrl: saved.url,
+          audioUrl: '',
+          audioCaption: '',
+        });
       }
     } else if (type === 'audio' || type === 'file') {
       const fileObj = block[type];
@@ -172,9 +225,9 @@ async function parseBlocksToItems(blocks, pageSlug, token, audioCounterRef) {
         if (cleanExt && !AUDIO_EXTENSIONS.has(cleanExt)) continue;
       }
 
-      audioCounterRef.count += 1;
+      counters.audio += 1;
       const caption = richTextToPlain(fileObj?.caption) || fileObj?.name || '';
-      const baseName = `${pageSlug}-${audioCounterRef.count}-${block.id.slice(0, 6)}`;
+      const baseName = `${pageSlug}-${counters.audio}-${block.id.slice(0, 6)}`;
       const saved = await downloadAudio(remoteUrl, baseName);
 
       // Pair audio directly with the previous entry if it doesn't have audio yet
@@ -190,6 +243,7 @@ async function parseBlocksToItems(blocks, pageSlug, token, audioCounterRef) {
           ar: '',
           translit: '',
           text: '',
+          imageUrl: '',
           audioUrl: saved.url,
           audioCaption: caption,
         });
@@ -216,6 +270,9 @@ async function fetchNotionDrafts() {
   if (!fs.existsSync(NOTION_AUDIO_DIR)) {
     fs.mkdirSync(NOTION_AUDIO_DIR, { recursive: true });
   }
+  if (!fs.existsSync(NOTION_IMAGE_DIR)) {
+    fs.mkdirSync(NOTION_IMAGE_DIR, { recursive: true });
+  }
 
   const rootBlocks = await getAllChildBlocks(rootPageId, token);
   const childPageBlocks = rootBlocks.filter((b) => b.type === 'child_page');
@@ -224,17 +281,17 @@ async function fetchNotionDrafts() {
   let totalAudio = 0;
 
   // Root page direct content (if any)
-  const rootAudioCounter = { count: 0 };
+  const rootCounters = { audio: 0, image: 0 };
   const rootDirectItems = await parseBlocksToItems(
     rootBlocks.filter((b) => b.type !== 'child_page'),
     'main-lesson',
     token,
-    rootAudioCounter
+    rootCounters
   );
   if (rootDirectItems.length > 0) {
     const rootInfo = await notionFetch(`/pages/${rootPageId}`, token);
     const rootTitle = richTextToPlain(rootInfo.properties?.title?.title) || 'Main Lesson';
-    totalAudio += rootAudioCounter.count;
+    totalAudio += rootCounters.audio;
     drafts.push({
       id: rootPageId,
       slug: slugify(rootTitle),
@@ -254,9 +311,9 @@ async function fetchNotionDrafts() {
       'Untitled Lesson';
     const pageSlug = slugify(title);
     const rawBlocks = await getAllChildBlocks(cp.id, token);
-    const audioCounter = { count: 0 };
-    const items = await parseBlocksToItems(rawBlocks, pageSlug, token, audioCounter);
-    totalAudio += audioCounter.count;
+    const counters = { audio: 0, image: 0 };
+    const items = await parseBlocksToItems(rawBlocks, pageSlug, token, counters);
+    totalAudio += counters.audio;
 
     drafts.push({
       id: cp.id,

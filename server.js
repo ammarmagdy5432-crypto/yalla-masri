@@ -239,6 +239,37 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { published: pubData.lessons });
   }
 
+  // Upload an image or audio asset directly from Admin editor into public/
+  if (req.method === 'POST' && pathname === '/api/admin/upload-asset') {
+    try {
+      const body = await readJsonBody(req);
+      if (!body.dataBase64 || !body.filename || !body.kind) {
+        return sendJson(res, 400, { error: 'Missing asset data, filename, or kind.' });
+      }
+      const isImage = body.kind === 'image';
+      const targetDir = path.join(PUBLIC_DIR, isImage ? 'images' : 'recordings', 'manual');
+      fs.mkdirSync(targetDir, { recursive: true });
+
+      const ext = path.extname(body.filename).toLowerCase() || (isImage ? '.png' : '.mp3');
+      const base =
+        path
+          .basename(body.filename, path.extname(body.filename))
+          .replace(/[^a-zA-Z0-9\u0600-\u06FF_-]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 50) || 'asset';
+      const finalName = `${base}-${Date.now()}${ext}`;
+      const base64Part = body.dataBase64.includes(',')
+        ? body.dataBase64.split(',')[1]
+        : body.dataBase64;
+      fs.writeFileSync(path.join(targetDir, finalName), Buffer.from(base64Part, 'base64'));
+
+      const publicUrl = `/${isImage ? 'images' : 'recordings'}/manual/${encodeURIComponent(finalName)}`;
+      return sendJson(res, 201, { url: publicUrl });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
   // Push public/ to GitHub/Vercel manually
   if (req.method === 'POST' && pathname === '/api/admin/push-vercel') {
     try {

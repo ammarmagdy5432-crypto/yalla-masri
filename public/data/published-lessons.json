@@ -1,4 +1,144 @@
 {
-  "updatedAt": "2026-12-23T22:47:43.579Z",
-  "lessons": []
+  "updatedAt": "2026-12-23T22:58:56.888Z",
+  "lessons": [
+    {
+      "id": "2b88d229-7f4e-80ac-8c16-faa38f8f4c4e",
+      "slug": "zz",
+      "title": "zz",
+      "targetPage": "lessons",
+      "items": [
+        {
+          "id": "43f8d229-7f4e-80c2-a1bb-ed101749e111-0",
+          "type": "entry",
+          "en": "by chance / coincidence",
+          "ar": "صدفة",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-807e-9d1e-c58a631118f5-0",
+          "type": "entry",
+          "en": "especially at weddings",
+          "ar": "بالذات في الأفراح",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-8078-96e7-e555d24b1486-0",
+          "type": "entry",
+          "en": "I trustyou",
+          "ar": "أنا بثق فيكي",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-8015-9b4a-e019157ec4ed-0",
+          "type": "entry",
+          "en": "I’m confident / I’m sure",
+          "ar": "أنا واثق",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-80e8-bfd8-e6caab4b804d-0",
+          "type": "entry",
+          "en": "he cuts my hair",
+          "ar": "يقص شعري",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-80da-beb8-f846d0fa5148-0",
+          "type": "entry",
+          "en": "I cut",
+          "ar": "أنا بقطع",
+          "translit": "ana das",
+          "text": "",
+          "audioUrl": "/recordings/notion/main-lesson-1-43f8d2.mp3",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-804d-8d58-f6f7abea90d8-0",
+          "type": "entry",
+          "en": "I cut / I’m cutting",
+          "ar": "أنا بقص",
+          "translit": "ana ",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-80a1-821b-cacbad6ed9b3-0",
+          "type": "entry",
+          "en": "you cut / you’re cutting",
+          "ar": "أنت بتقص",
+          "translit": "anta ",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-809d-839b-cbcaed0fb609-0",
+          "type": "entry",
+          "en": "you cut / you’re cutting",
+          "ar": "أنتِ بتقصي",
+          "translit": "anti betqosy",
+          "text": "",
+          "audioUrl": "/recordings/notion/main-lesson-2-43f8d2.mp3",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-802e-8c34-fa56f2f567f6-0",
+          "type": "entry",
+          "en": "scissors",
+          "ar": "مقص",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-8013-a04c-f058ccfa0525-0",
+          "type": "entry",
+          "en": "The only person who can cut my hair is my sister",
+          "ar": "الشخص الوحيد اللي يقدر يقص شعري هو أختي",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-80e0-80e7-df7ecc637f9d-0",
+          "type": "entry",
+          "en": "an outing / an errand / a",
+          "ar": "مشوار",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        },
+        {
+          "id": "43f8d229-7f4e-803e-86ee-ca2b4c424c90-0",
+          "type": "entry",
+          "en": "sentence",
+          "ar": "جملة",
+          "translit": "",
+          "text": "",
+          "audioUrl": "",
+          "audioCaption": ""
+        }
+      ],
+      "publishedAt": "2026-12-23T22:58:56.888Z"
+    }
+  ]
 }
